@@ -1,12 +1,16 @@
 <!doctype html>
 <!-- ════════════════════════════════════════════════════════════════════
-     PICA BORICUA · v16 (reconstrucción limpia, 2026-12-17)
+     PICA BORICUA · v16 (reconstrucción limpia, 2026-12-17;
+     rehecha el 2026-12-18 por la decisión E1 de René)
      Escrita completa en una sola pasada desde la SPEC de Fase 0
      aprobada por René; no es un parche sobre la v15.3.
      · Motor de sonido: bloque cerrado de la v15, trasplantado byte a
        byte y verificado por sha256 (ver REPORTE-v16.md).
      · Las 11 claves picaspr_* y las reglas del Torneo quedan intactas.
-     · Caché del service worker: pica-boricua-v19 (ver sw.js).
+     · Caché del service worker: pica-boricua-v20 (ver sw.js).
+     · Decisión E1 (2026-12-18): el cliente NO dispara el cierre
+       de semana del torneo en ninguna parte; la coronación no
+       la provoca el código al abrir el juego.
      ════════════════════════════════════════════════════════════════════ -->
 <html lang="es">
   <head>
@@ -1465,18 +1469,20 @@
       <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="https://picaboricua.com/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="192x192" href="https://picaboricua.com/icon-192.png">
-  <meta name="theme-color" content="#1c6b3a" />
       <!-- ============================================================
          COPIA DE PRUEBA — v16 para la prueba de Fase 3 en el iPhone
          de René. Difiere de la v16 de trabajo SOLO en esto:
-         1) Torneo: submit_points y close_week BLOQUEADOS (sin
-            escrituras a Supabase; la tabla se sigue leyendo).
+         1) Torneo: submit_points BLOQUEADO (sin escrituras a
+            Supabase; la tabla se sigue leyendo). El cierre de
+            semana ya no necesita bloqueo: la v16 rehecha por la
+            decisión E1 no lo invoca en ninguna parte.
          2) GoatCounter NEUTRALIZADO (no se carga gc.zgo.at).
          3) Los activos binarios (logo, sonidos, iconos) se cargan
             desde https://picaboricua.com/ — archivos idénticos,
             servidos con CORS abierto — porque este repo de prueba
             publica solo archivos de texto.
          ============================================================ -->
+  <meta name="theme-color" content="#1c6b3a" />
   </head>
   <body>
     <main class="wrap">
@@ -2834,7 +2840,7 @@
       var TORNEO_KEY = "picaspr_torneo_v1";
       var SB_URL = "https://phaxlxnhkimcwbfdfyya.supabase.co";
       var SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBoYXhseG5oa2ltY3diZmRmeXlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NzkyNTcsImV4cCI6MjExMTA1NTI1N30.NN3MRDNFc1gqup5dvwLwLE7JIEOVrHycFQ61BMHnMqk";
-      var torneo = { alias: "", token: "", pending: {}, closeFor: "", lockedWeek: "", taken: false };
+      var torneo = { alias: "", token: "", pending: {}, lockedWeek: "", taken: false };
       var torneoFlushing = false;
       function torneoSave() {
         try { localStorage.setItem(TORNEO_KEY, JSON.stringify(torneo)); } catch (e) { /* navegador privado */ }
@@ -2846,7 +2852,6 @@
             torneo.alias = typeof t.alias === "string" ? t.alias : "";
             torneo.token = typeof t.token === "string" ? t.token : "";
             torneo.pending = (t.pending && typeof t.pending === "object") ? t.pending : {};
-            torneo.closeFor = typeof t.closeFor === "string" ? t.closeFor : "";
             torneo.lockedWeek = typeof t.lockedWeek === "string" ? t.lockedWeek : "";
             torneo.taken = t.taken === true;
           }
@@ -3007,26 +3012,6 @@
           torneoFlushPending();
         } catch (e) { /* el torneo nunca rompe la liquidación */ }
       }
-      /* Cierre de semana: al cargar, la semana pasada (lunes anterior)
-         se manda a coronar UNA vez por semana — el servidor valida que
-         sea pasada, corona al #1 y es idempotente. */
-      function torneoClosePrevWeek() {
-        /* COPIA DE PRUEBA: close_week BLOQUEADO — el cierre de semana
-           NO se ejecuta en la copia de prueba. */
-        return;
-        try {
-          var prev = new Date(); prev.setDate(prev.getDate() - 7);
-          var prevKey = weekKeyOf(prev);
-          if (!prevKey || prevKey >= weekKeyOf(new Date())) return;
-          if (torneo.closeFor === prevKey) return;
-          torneo.closeFor = prevKey;
-          torneoSave();
-          fetch(SB_URL + "/rest/v1/rpc/close_week", {
-            method: "POST", headers: sbHeaders(),
-            body: JSON.stringify({ p_week: prevKey })
-          }).catch(function () { /* sin conexión: se reintenta en la próxima carga de otra semana */ });
-        } catch (e) { /* el cierre nunca bloquea el arranque */ }
-      }
       /* ---------- Identidad en el pliegue ---------- */
       function torneoRenderId(editing, errMsg) {
         var box = $("torneoId");
@@ -3167,7 +3152,6 @@
       function torneoInit() {
         torneoLoad();
         torneoRenderId(false, "");
-        torneoClosePrevWeek();
         torneoFlushPending(); // reintenta lo pendiente de sesiones anteriores
         var fold = $("copaFold");
         if (fold) {

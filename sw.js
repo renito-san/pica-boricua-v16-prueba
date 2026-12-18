@@ -3,8 +3,8 @@
 // se precargan desde https://picaboricua.com/ — archivos idénticos,
 // servidos con Access-Control-Allow-Origin: * — porque el repo de
 // prueba publica solo archivos de texto. La caché es la propia de
-// este origen (pica-boricua-v19), separada de la de producción.
-const CACHE_NAME = "pica-boricua-v19"; // v16: reconstrucción limpia (SPEC Fase 0) — salto de caché limpio desde v18
+// este origen (pica-boricua-v20), separada de la de producción.
+const CACHE_NAME = "pica-boricua-v20"; // v16 rehecha (decisión E1, 2026-12-18): salto de caché limpio desde v19
 const PRECACHE_URLS = [
   "./",
   "./index.html",
